@@ -1,0 +1,127 @@
+name: CI/CD
+
+on:
+  push:
+    branches: [main]
+  pull_request:
+  workflow_dispatch:
+
+permissions:
+  contents: read
+  id-token: write # lets the job ask AWS for short-lived credentials (OIDC)
+
+concurrency:
+  group: ci-${{ github.ref }}
+  cancel-in-progress: true
+
+env:
+  AWS_REGION: ap-south-1
+  EKS_CLUSTER: cloudcart
+
+jobs:
+  lint:
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/checkout@v4
+      - uses: actions/setup-python@v5
+        with:
+          python-version: "3.12"
+      - name: Python syntax and undefined names
+        run: |
+          pip install ruff==0.8.4 pyyaml
+          ruff check --select E9,F63,F7,F82 services lambda
+          python -m compileall -q services lambda
+      - name: Kubernetes YAML parses
+        run: |
+          python - <<'PY'
+          import glob, yaml
+          for f in glob.glob("k8s/*.yaml"):
+              text = open(f).read().replace("${ECR_REGISTRY}", "x").replace("${IMAGE_TAG}", "y")
+              list(yaml.safe_load_all(text))
+              print("ok", f)
+          PY
+
+  smoke:
+    needs: lint
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/checkout@v4
+      - name: Start the full stack with docker compose
+        run: docker compose up -d --build
+      - name: End-to-end smoke test (register, cart, order, idempotency, payment failure)
+        run: bash scripts/smoke.sh
+      - name: Show logs if something broke
+        if: failure()
+        run: docker compose logs --tail=80
+      - name: Tear down
+        if: always()
+        run: docker compose down -v
+
+  build:
+    needs: smoke
+    runs-on: ubuntu-latest
+    strategy:
+      fail-fast: false
+      matrix:
+        service: [user-service, product-service, cart-service, order-service, inventory-service, payment-service, frontend]
+    steps:
+      - uses: actions/checkout@v4
+      - uses: docker/setup-buildx-action@v3
+      - name: Build image
+        uses: docker/build-push-action@v6
+        with:
+          context: ${{ matrix.service == 'frontend' && './frontend' || format('./services/{0}', matrix.service) }}
+          load: true
+          tags: cloudcart/${{ matrix.service }}:${{ github.sha }}
+          cache-from: type=gha,scope=${{ matrix.service }}
+          cache-to: type=gha,mode=max,scope=${{ matrix.service }}
+      - name: Scan image for vulnerabilities (Trivy)
+        uses: aquasecurity/trivy-action@0.28.0
+        with:
+          image-ref: cloudcart/${{ matrix.service }}:${{ github.sha }}
+          severity: CRITICAL,HIGH
+          ignore-unfixed: true
+          exit-code: "0" # report only. Change to "1" to block deploys on findings.
+      - name: Log in to AWS
+        if: github.ref == 'refs/heads/main' && github.event_name == 'push'
+        uses: aws-actions/configure-aws-credentials@v4
+        with:
+          role-to-assume: ${{ secrets.AWS_ROLE_ARN }}
+          aws-region: ${{ env.AWS_REGION }}
+      - name: Log in to ECR
+        if: github.ref == 'refs/heads/main' && github.event_name == 'push'
+        id: ecr
+        uses: aws-actions/amazon-ecr-login@v2
+      - name: Push to ECR
+        if: github.ref == 'refs/heads/main' && github.event_name == 'push'
+        run: |
+          target="${{ steps.ecr.outputs.registry }}/cloudcart/${{ matrix.service }}"
+          docker tag cloudcart/${{ matrix.service }}:${{ github.sha }} "$target:${{ github.sha }}"
+          docker push "$target:${{ github.sha }}"
+
+  deploy:
+    needs: build
+    if: github.ref == 'refs/heads/main' && github.event_name == 'push'
+    runs-on: ubuntu-latest
+    environment: production
+    steps:
+      - uses: actions/checkout@v4
+      - uses: aws-actions/configure-aws-credentials@v4
+        with:
+          role-to-assume: ${{ secrets.AWS_ROLE_ARN }}
+          aws-region: ${{ env.AWS_REGION }}
+      - name: Connect to the cluster
+        run: aws eks update-kubeconfig --region "$AWS_REGION" --name "$EKS_CLUSTER"
+      - name: Roll out the new version
+        run: |
+          export ECR_REGISTRY="$(aws sts get-caller-identity --query Account --output text).dkr.ecr.${AWS_REGION}.amazonaws.com"
+          export IMAGE_TAG="${{ github.sha }}"
+          kubectl apply -f k8s/namespace.yaml
+          kubectl apply -f k8s/configmap.yaml
+          kubectl apply -f k8s/postgres.yaml -f k8s/service.yaml -f k8s/ingress.yaml -f k8s/hpa.yaml
+          envsubst '${ECR_REGISTRY} ${IMAGE_TAG}' < k8s/deployment.yaml | kubectl apply -f -
+      - name: Wait for the rolling update
+        run: |
+          for d in user-service product-service cart-service order-service inventory-service payment-service frontend; do
+            kubectl -n cloudcart rollout status deployment/$d --timeout=240s
+          done

@@ -1,0 +1,41 @@
+# Demo database inside the cluster. Data lives in an emptyDir, so it is lost if this pod restarts.
+# For anything real, point DATABASE_URL at Amazon RDS and delete this file.
+apiVersion: apps/v1
+kind: Deployment
+metadata:
+  name: postgres
+  namespace: cloudcart
+  labels: {app: postgres, part-of: cloudcart}
+spec:
+  replicas: 1
+  strategy: {type: Recreate}
+  selector:
+    matchLabels: {app: postgres}
+  template:
+    metadata:
+      labels: {app: postgres, part-of: cloudcart}
+    spec:
+      securityContext: {runAsUser: 70, runAsGroup: 70, fsGroup: 70, seccompProfile: {type: RuntimeDefault}}
+      containers:
+      - name: postgres
+        image: postgres:16-alpine
+        ports:
+        - containerPort: 5432
+        env:
+        - {name: POSTGRES_USER, value: cloudcart}
+        - {name: POSTGRES_DB, value: cloudcart}
+        - {name: PGDATA, value: /var/lib/postgresql/data/pgdata}
+        - name: POSTGRES_PASSWORD
+          valueFrom: {secretKeyRef: {name: cloudcart-secrets, key: POSTGRES_PASSWORD}}
+        readinessProbe:
+          exec: {command: ["pg_isready", "-U", "cloudcart", "-d", "cloudcart"]}
+          initialDelaySeconds: 5
+          periodSeconds: 5
+        resources:
+          requests: {cpu: 100m, memory: 256Mi}
+          limits: {cpu: 500m, memory: 512Mi}
+        securityContext: {allowPrivilegeEscalation: false, capabilities: {drop: [ALL]}}
+        volumeMounts:
+        - {name: data, mountPath: /var/lib/postgresql/data}
+      volumes:
+      - {name: data, emptyDir: {}}

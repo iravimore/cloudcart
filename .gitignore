@@ -1,0 +1,24 @@
+__pycache__/
+*.pyc
+*.db
+.env
+.venv/
+node_modules/
+.DS_Store
+k8s/secret.yaml
+terraform/terraform.tfvars
+
+# Terraform
+.terraform/
+*.tfstate
+*.tfstate.*
+*.tfplan
+crash.log
+override.tf
+override.tf.json
+
+# Credentials and secrets
+*.pem
+*.key
+.env.*
+!.env.example

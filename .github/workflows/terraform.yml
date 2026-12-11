@@ -1,0 +1,29 @@
+name: Terraform checks
+
+on:
+  pull_request:
+    paths: ["terraform/**", "lambda/**"]
+  push:
+    branches: [main]
+    paths: ["terraform/**", "lambda/**"]
+
+permissions:
+  contents: read
+
+jobs:
+  validate:
+    runs-on: ubuntu-latest
+    defaults:
+      run:
+        working-directory: terraform
+    steps:
+      - uses: actions/checkout@v4
+      - uses: hashicorp/setup-terraform@v3
+        with:
+          terraform_version: "~> 1.9"
+      - name: Format check (warning only)
+        run: terraform fmt -check -recursive || echo "::warning::Run 'terraform fmt -recursive' locally"
+      - name: Init without touching remote state
+        run: terraform init -backend=false -input=false
+      - name: Validate
+        run: terraform validate

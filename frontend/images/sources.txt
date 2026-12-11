@@ -1,0 +1,28 @@
+# One product per line:  <file name>  <direct image link>
+# Fill in the links, then run  bash scripts/fetch-images.sh
+# Use clear product shots on a white or transparent background.
+
+iphone-17-pro  
+vivo-x300-5g  
+samsung-galaxy-s25-ultra  
+iphone-17  
+iphone-air  
+oneplus-13  
+samsung-galaxy-s25  
+iqoo-15  
+realme-gt-7t  
+nothing-phone-3a  
+redmi-note-14-pro-5g  
+google-pixel-9  
+aashirvaad-shudh-chakki-atta-10kg  
+india-gate-basmati-rice-5kg  
+tata-tea-gold-1kg  
+amul-pure-ghee-1l  
+campus-maxico-running-shoes  
+woodland-trek-leather-boots  
+puma-softride-sneakers  
+handmade-kolhapuri-chappals  
+sheesham-wood-coffee-table  
+block-print-three-seater-sofa  
+cane-rocking-chair  
+teak-study-desk  

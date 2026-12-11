@@ -1,0 +1,84 @@
+# Run the whole bazaar locally:  docker compose up --build
+# Then open http://localhost:8080   (API docs per service: http://localhost:8001/docs ... 8006/docs)
+name: cloudcart
+
+x-env: &env
+  DATABASE_URL: postgresql+psycopg2://cloudcart:cloudcart@postgres:5432/cloudcart
+  JWT_SECRET: local-dev-secret-change-me-0123456789abcdef
+  INTERNAL_KEY: local-internal-key
+  ADMIN_PASSWORD: Admin@123
+  PRODUCT_URL: http://product-service:8000
+  CART_URL: http://cart-service:8000
+  INVENTORY_URL: http://inventory-service:8000
+  PAYMENT_URL: http://payment-service:8000
+  NOTIFICATION_URL: ""   # empty locally: notifications are only logged
+  NOTIFY_TOKEN: local-notify-token
+  LOG_LEVEL: INFO
+
+x-service: &service
+  restart: unless-stopped
+  environment: *env
+  depends_on:
+    postgres:
+      condition: service_healthy
+
+services:
+  postgres:
+    image: postgres:16-alpine
+    restart: unless-stopped
+    environment:
+      POSTGRES_USER: cloudcart
+      POSTGRES_PASSWORD: cloudcart
+      POSTGRES_DB: cloudcart
+    volumes:
+      - pgdata:/var/lib/postgresql/data
+    healthcheck:
+      test: ["CMD-SHELL", "pg_isready -U cloudcart -d cloudcart"]
+      interval: 5s
+      timeout: 3s
+      retries: 20
+
+  user-service:
+    <<: *service
+    build: ./services/user-service
+    ports: ["8001:8000"]
+
+  product-service:
+    <<: *service
+    build: ./services/product-service
+    ports: ["8002:8000"]
+
+  cart-service:
+    <<: *service
+    build: ./services/cart-service
+    ports: ["8003:8000"]
+
+  order-service:
+    <<: *service
+    build: ./services/order-service
+    ports: ["8004:8000"]
+
+  inventory-service:
+    <<: *service
+    build: ./services/inventory-service
+    ports: ["8005:8000"]
+
+  payment-service:
+    <<: *service
+    build: ./services/payment-service
+    ports: ["8006:8000"]
+
+  frontend:
+    build: ./frontend
+    restart: unless-stopped
+    ports: ["8080:8080"]
+    depends_on:
+      - user-service
+      - product-service
+      - cart-service
+      - order-service
+      - inventory-service
+      - payment-service
+
+volumes:
+  pgdata:

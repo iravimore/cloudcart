@@ -1,0 +1,113 @@
+# ClusterIP Services give every workload a stable DNS name (user-service, product-service, ...).
+---
+apiVersion: v1
+kind: Service
+metadata:
+  name: user-service
+  namespace: cloudcart
+  labels: {app: user-service, part-of: cloudcart}
+spec:
+  type: ClusterIP
+  selector: {app: user-service}
+  ports:
+  - name: http
+    port: 8000
+    targetPort: 8000
+---
+apiVersion: v1
+kind: Service
+metadata:
+  name: product-service
+  namespace: cloudcart
+  labels: {app: product-service, part-of: cloudcart}
+spec:
+  type: ClusterIP
+  selector: {app: product-service}
+  ports:
+  - name: http
+    port: 8000
+    targetPort: 8000
+---
+apiVersion: v1
+kind: Service
+metadata:
+  name: cart-service
+  namespace: cloudcart
+  labels: {app: cart-service, part-of: cloudcart}
+spec:
+  type: ClusterIP
+  selector: {app: cart-service}
+  ports:
+  - name: http
+    port: 8000
+    targetPort: 8000
+---
+apiVersion: v1
+kind: Service
+metadata:
+  name: order-service
+  namespace: cloudcart
+  labels: {app: order-service, part-of: cloudcart}
+spec:
+  type: ClusterIP
+  selector: {app: order-service}
+  ports:
+  - name: http
+    port: 8000
+    targetPort: 8000
+---
+apiVersion: v1
+kind: Service
+metadata:
+  name: inventory-service
+  namespace: cloudcart
+  labels: {app: inventory-service, part-of: cloudcart}
+spec:
+  type: ClusterIP
+  selector: {app: inventory-service}
+  ports:
+  - name: http
+    port: 8000
+    targetPort: 8000
+---
+apiVersion: v1
+kind: Service
+metadata:
+  name: payment-service
+  namespace: cloudcart
+  labels: {app: payment-service, part-of: cloudcart}
+spec:
+  type: ClusterIP
+  selector: {app: payment-service}
+  ports:
+  - name: http
+    port: 8000
+    targetPort: 8000
+---
+apiVersion: v1
+kind: Service
+metadata:
+  name: frontend
+  namespace: cloudcart
+  labels: {app: frontend, part-of: cloudcart}
+spec:
+  type: ClusterIP
+  selector: {app: frontend}
+  ports:
+  - name: http
+    port: 80
+    targetPort: 8080
+---
+apiVersion: v1
+kind: Service
+metadata:
+  name: postgres
+  namespace: cloudcart
+  labels: {app: postgres, part-of: cloudcart}
+spec:
+  type: ClusterIP
+  selector: {app: postgres}
+  ports:
+  - name: http
+    port: 5432
+    targetPort: 5432

@@ -1,0 +1,7 @@
+# Copy to terraform.tfvars and edit.
+region       = "ap-south-1"
+cluster_name = "cloudcart"
+github_repo  = "your-github-username/cloudcart"
+alert_email  = "you@example.com"
+notify_token = "pick-a-long-random-string"
+use_spot     = true

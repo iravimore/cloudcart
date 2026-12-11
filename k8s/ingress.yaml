@@ -1,0 +1,19 @@
+# Requires the NGINX ingress controller (README step 5). The frontend pod proxies /api/* to the services.
+apiVersion: networking.k8s.io/v1
+kind: Ingress
+metadata:
+  name: cloudcart
+  namespace: cloudcart
+  annotations:
+    nginx.ingress.kubernetes.io/limit-rps: "20"          # basic rate limiting per client IP
+    nginx.ingress.kubernetes.io/limit-burst-multiplier: "5"
+    nginx.ingress.kubernetes.io/proxy-body-size: 1m
+spec:
+  ingressClassName: nginx
+  rules:
+  - http:                       # add `host: shop.example.in` once you have a domain
+      paths:
+      - path: /
+        pathType: Prefix
+        backend:
+          service: {name: frontend, port: {number: 80}}
