@@ -9,7 +9,8 @@ Customers can browse and search products, save favourites, add to cart, apply co
 Payments are simulated, so no real money moves.
 
 ## Architecture
-<img width="1774" height="887" alt="SkyVault Bank DevOps CI_CD Pipeline (1)" src="https://github.com/user-attachments/assets/a87fab65-e74c-4269-a2ae-0fc95304a62c" />
+<img width="1752" height="897" alt="CloudCart DevOps Architecture Pipeline (1)" src="https://github.com/user-attachments/assets/1afe4e66-6005-4eec-a76d-27f723e24dac" />
+
 
 
 ## How it's put together
